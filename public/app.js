@@ -14,6 +14,9 @@
    *    faller med brädans ände.                                          *
    * ------------------------------------------------------------------ */
   var MAXCM = 14;
+  /* Hur många centimeter linjalen visar per nivå. En smal skärm ska inte behöva
+     visa 14 cm när uppgiften bara kräver 9 – då blir centimetrarna läsbara. */
+  var LINJAL = { 1: 9, 2: 14, 3: 10 };
 
   function heltal(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
 
@@ -23,18 +26,21 @@
     else if (niva === 2) { start = 0; gap = heltal(8, 12); }
     else { start = heltal(2, 3); gap = heltal(3, 6); }
     var ratt = start + gap;
-    var kandidater = [ratt - 1, ratt + 1, ratt - 2, ratt + 2];
-    var alt = [ratt], i;
-    for (i = 0; i < kandidater.length && alt.length < 3; i++) {
-      var k = kandidater[i];
-      if (k < 1 || k > MAXCM) continue;
-      if (alt.indexOf(k) >= 0) continue;
-      if (Math.abs(k - ratt) < 2) continue;          /* minst 2 cm mellan brickorna */
-      alt.push(k);
+    /* Felvalen ligger 2 och 4 cm ifrån, på ena eller båda sidor, så att rätt bricka
+       inte alltid står i mitten. De ryms på nivåns linjal och efter brädans kant. */
+    var lo = Math.max(1, start + 1), hi = Math.min(MAXCM, LINJAL[niva] || MAXCM);
+    var monster = [[-4, -2], [-2, 2], [2, 4]], ok = [], i, j;
+    for (i = 0; i < monster.length; i++) {
+      var a = ratt + monster[i][0], b = ratt + monster[i][1];
+      if (a >= lo && a <= hi && b >= lo && b <= hi) ok.push([a, b]);
     }
-    /* säkerhetsnät: fyll på med grannar om något silades bort */
+    var alt = [ratt];
+    if (ok.length) alt = alt.concat(ok[Math.floor(Math.random() * ok.length)]);
+    /* säkerhetsnät: fyll på med tal minst 2 cm från de andra */
     for (i = 1; i <= MAXCM && alt.length < 3; i++) {
-      if (i !== ratt && alt.indexOf(i) < 0) alt.push(i);
+      var langt = true;
+      for (j = 0; j < alt.length; j++) if (Math.abs(alt[j] - i) < 2) langt = false;
+      if (langt) alt.push(i);
     }
     alt.sort(function (a, b) { return a - b; });
     return {
@@ -83,9 +89,7 @@
    * 4. Ritningen                                                        *
    * ------------------------------------------------------------------ */
   var X0 = 84, CM = 88, WALL_Y = 40, WALL_H = 260, SHELF_Y = 210;
-  /* Hur många centimeter linjalen visar per nivå. En smal skärm ska inte behöva
-     visa 14 cm när uppgiften bara kräver 9 – då blir centimetrarna läsbara. */
-  var SPAN = { 1: 9, 2: 14, 3: 10 };
+  var SPAN = LINJAL;
   var SPANN = 9;
   var PY = 360, PH = 90, RY = 450;
   var RUNDA = 8;
@@ -162,8 +166,8 @@
       h.push('<line x1="' + xx + '" y1="' + RY + '" x2="' + xx + '" y2="' + (RY + 16) + '" stroke="var(--bläck)" stroke-width="2.5" opacity=".55" stroke-linecap="round"/>');
     }
 
-    /* mäthjälp: öppningens bredd lagd mot linjalen (syns när barnet trycker ?) */
-    h.push('<rect class="mått-hjälp" id="matt" x="' + x(0) + '" y="' + RY + '" width="' + (p.gap * CM) +
+    /* mäthjälp: öppningens bredd lagd mot linjalen från brädans kant (syns när barnet trycker ?) */
+    h.push('<rect class="mått-hjälp" id="matt" x="' + x(p.start) + '" y="' + RY + '" width="' + (p.gap * CM) +
       '" height="34" rx="4" fill="var(--stjärna)"/>');
 
     el.innerHTML = h.join("");
@@ -243,7 +247,8 @@
       if (S.skärm === "spel" && !S.klar && S.felförsök === 0) {
         var r = document.querySelector('.bricka[data-i="' + S.p.svar + '"]');
         if (r) r.classList.add("visa");
-        sag("Titta på linjalen. Hur många centimeter är öppningen?");
+        sag(S.p.start > 0 ? "Räkna från brädans kant, inte från linjalens noll." :
+          "Titta på linjalen. Hur många centimeter är öppningen?");
         spar("hint");
       }
     }, 11000);
@@ -279,12 +284,12 @@
     } else {
       S.felförsök++;
       var valt = p.alternativ[i];
-      visaSågstreck(valt); visaProvbit(valt);
+      visaSågstreck(valt); visaProvbit(valt - p.start);
       ljud(220, 0.16, "triangle");
       setTimeout(function () { ljud(170, 0.18, "triangle"); }, 150);
       if (b) { b.classList.add("fel"); setTimeout(function () { b.classList.remove("fel"); }, 420); }
       kottenByt("funderar");
-      sag(valt < p.ratt ? "För kort. Bit blir inte lika bred som öppningen." : "För lång. Bit blir bredare än öppningen.");
+      sag(valt < p.ratt ? "För kort. Biten blir inte lika bred som öppningen." : "För lång. Biten blir bredare än öppningen.");
       spar("hint");
       if (S.felförsök >= 2) {
         var r = document.querySelector('.bricka[data-i="' + p.svar + '"]');
