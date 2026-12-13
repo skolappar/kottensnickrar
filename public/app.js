@@ -95,7 +95,7 @@
   var RUNDA = 8;
   var S = {
     skärm: "start", niva: 1, runda: 1, item: 0, svarRätt: 0, stjärnor: 0,
-    felförsök: 0, p: null, klar: false
+    felförsök: 0, p: null, klar: false, förstaRätt: 0, förstaFörsök: true
   };
 
   function esc(s) { return String(s); }
@@ -247,6 +247,7 @@
       if (S.skärm === "spel" && !S.klar && S.felförsök === 0) {
         var r = document.querySelector('.bricka[data-i="' + S.p.svar + '"]');
         if (r) r.classList.add("visa");
+        S.förstaFörsök = false;
         sag(S.p.start > 0 ? "Räkna från brädans kant, inte från linjalens noll." :
           "Titta på linjalen. Hur många centimeter är öppningen?");
         spar("hint");
@@ -256,7 +257,7 @@
 
   function nyUppgift() {
     S.p = uppgift(S.niva);
-    S.klar = false; S.felförsök = 0;
+    S.klar = false; S.felförsök = 0; S.förstaFörsök = true;
     ritaScen(); ritaBrickor(); ritaPrickar();
     var m = document.getElementById("matt"); if (m) m.classList.remove("syns");
     startIdle();
@@ -267,7 +268,7 @@
     clearTimeout(idleTimer);
     var p = S.p, b = document.querySelector('.bricka[data-i="' + i + '"]');
     if (i === p.svar) {
-      S.klar = true; S.item++; S.svarRätt++; S.stjärnor++;
+      S.klar = true; S.item++; S.svarRätt++; S.stjärnor++; if (S.förstaFörsök) S.förstaRätt++;
       if (b) b.classList.add("rätt");
       ritaPrickar(); ritaStjärnor();
       laggHyllan();
@@ -282,7 +283,7 @@
         else nyUppgift();
       }, 1000);
     } else {
-      S.felförsök++;
+      S.felförsök++; S.förstaFörsök = false;
       var valt = p.alternativ[i];
       visaSågstreck(valt); visaProvbit(valt - p.start);
       ljud(220, 0.16, "triangle");
@@ -305,12 +306,14 @@
 
   function rundaKlar() {
     S.skärm = "överlägg";
-    var procent = Math.round(100 * S.svarRätt / RUNDA);
+    /* Varje uppgift slutar rätt (barnet provar tills det blir rätt), så bara
+       rätt på första försöket säger något – och avgör om nivån går upp. */
+    var procent = Math.round(100 * S.förstaRätt / RUNDA);
     spar("round_done", procent);
-    sag("Rundan är klar. " + S.svarRätt + " av " + RUNDA + " rätt.");
-    var stegUpp = S.svarRätt >= 6 && S.niva < 3;
-    visaOverlay(S.svarRätt >= 6 ? "firar" : "hejar", "Rundan är klar!",
-      S.svarRätt + " av " + RUNDA + " rätt. " + S.stjärnor + " stjärnor totalt." +
+    sag("Rundan är klar. " + S.förstaRätt + " av " + RUNDA + " rätt.");
+    var stegUpp = S.förstaRätt >= 6 && S.niva < 3;
+    visaOverlay(S.förstaRätt >= 6 ? "firar" : "hejar", "Rundan är klar!",
+      S.förstaRätt + " av " + RUNDA + " rätt på första försöket. " + S.stjärnor + " stjärnor totalt." +
       (stegUpp ? " Nu blir det svårare!" : ""),
       "En runda till →", function () {
         if (stegUpp) { S.niva++; spar("level", S.niva); }
@@ -333,7 +336,7 @@
   }
 
   function startaRunda(niva) {
-    S.niva = niva; S.skärm = "spel"; S.item = 0; S.svarRätt = 0; S.felförsök = 0;
+    S.niva = niva; S.skärm = "spel"; S.item = 0; S.svarRätt = 0; S.felförsök = 0; S.förstaRätt = 0;
     document.getElementById("startskarm").hidden = true;
     document.getElementById("spel").hidden = false;
     document.getElementById("overlay").hidden = true;
@@ -350,6 +353,7 @@
     if (m) m.classList.add("syns");
     var r = document.querySelector('.bricka[data-i="' + S.p.svar + '"]');
     if (r) r.classList.add("visa");
+    S.förstaFörsök = false;
     sag(S.p.start > 0 ? "Räkna från brädans kant, inte från linjalens noll." :
       "Öppningens bredd är markerad på linjalen. Såga där den slutar.");
     spar("hint"); kottenByt("tanker");
